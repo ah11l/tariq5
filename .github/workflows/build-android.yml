@@ -31,6 +31,20 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Add Google Maven Mirror
+        run: |
+          python3 - << 'PY'
+          from pathlib import Path
+          bg = Path('android/build.gradle')
+          if bg.exists():
+            t = bg.read_text(encoding='utf-8')
+            mirror = "        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }\n"
+            if 'maven-central.storage-download' not in t:
+              t = t.replace('google()\n', 'google()\n' + mirror)
+              with open(bg, 'w', encoding='utf-8') as f:
+                f.write(t)
+          PY
+
       - name: Apply App Icon & Permissions
         run: |
           sudo apt-get update && sudo apt-get install -y python3-pil
@@ -123,7 +137,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease
+          ./gradlew assembleRelease bundleRelease || (echo "Retrying download..." && sleep 5 && ./gradlew assembleRelease bundleRelease)
 
       - name: Package Deliverables (APK + AAB)
         run: |
