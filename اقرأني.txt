@@ -1,0 +1,14 @@
+مشروع جديد كامل — ارفع كل المحتوى إلى مستودع GitHub جديد (بما فيه المجلد المخفي .github)
+
+- www/index.html هو ملف HTML الذي أرسلته نفسه، بدون أي تغيير في الشكل أو الطريق.
+  أُزيل فقط تحميل Three.js، لأن تحميله أحياناً يغيّر رسم الطريق إلى شكل ثلاثي الأبعاد مختلف.
+  الآن الشكل ثابت دائماً ومطابق للـ HTML.
+- أضيفت داخله الإصلاحات: الإجابات المعكوسة، حفظ المعادلات (v = d / t)، ومهلة للإعلانات.
+- cloudflare-worker/worker.js موجود كما هو.
+
+قبل أول بناء أضف في Settings > Secrets and variables > Actions:
+  KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_PASSWORD, KEY_ALIAS
+لإنشاء المفتاح مرة واحدة (واحتفظ بنسخة منه):
+  keytool -genkeypair -v -keystore release.keystore -alias tariq_key -keyalg RSA -keysize 2048 -validity 10000
+  base64 -w0 release.keystore > keystore.txt   (محتواه = KEYSTORE_BASE64)
+احذف أي نسخة قديمة من الهاتف قبل تثبيت أول APK بالتوقيع الجديد.

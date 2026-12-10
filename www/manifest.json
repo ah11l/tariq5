@@ -1,0 +1,26 @@
+{
+  "name": "طريق المعرفة",
+  "short_name": "طريق المعرفة",
+  "description": "لعبة جري تعليمية ثلاثية المسارات بنظام Slow Motion وأسئلة من الكتب وملفات PDF",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF3E3",
+  "theme_color": "#CBE8F8",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

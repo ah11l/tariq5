@@ -1,0 +1,10 @@
+{
+  "appId": "com.tariqalmaarifa.game",
+  "appName": "طريق المعرفة",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#FAF2E0"
+  }
+}

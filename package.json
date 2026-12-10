@@ -1,0 +1,17 @@
+{
+  "name": "tariq-al-maarifa",
+  "version": "1.0.0",
+  "description": "لعبة طريق المعرفة التعليمية ثلاثية الأبعاد للأندرويد والويب",
+  "private": true,
+  "scripts": {
+    "cap:add": "npx cap add android",
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}
