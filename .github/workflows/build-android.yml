@@ -1,4 +1,4 @@
-name: Build Android APK & AAB (طريق المعرفة)
+name: Build Android APK & AAB
 
 on:
   push:
@@ -23,15 +23,15 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Capacitor dependencies
+      - name: Install dependencies
         run: npm install
 
-      - name: Generate Android project & sync www
+      - name: Generate Android project & sync
         run: |
           npx cap add android
           npx cap sync android
 
-      - name: Apply App Icon & Android Permissions
+      - name: Apply App Icon & Permissions
         run: |
           sudo apt-get update && sudo apt-get install -y python3-pil
           python3 - << 'PY'
@@ -61,7 +61,8 @@ jobs:
 
           bg_xml = res_dir / 'values' / 'ic_launcher_background.xml'
           bg_xml.parent.mkdir(parents=True, exist_ok=True)
-          bg_xml.write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n  <color name="ic_launcher_background">#F7F2DF</color>\n</resources>\n', encoding='utf-8')
+          with open(bg_xml, 'w', encoding='utf-8') as f:
+            f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n  <color name="ic_launcher_background">#F7F2DF</color>\n</resources>\n')
 
           adaptive_dir = res_dir / 'mipmap-anydpi-v26'
           adaptive_dir.mkdir(parents=True, exist_ok=True)
@@ -71,7 +72,8 @@ jobs:
               '  <foreground android:drawable="@mipmap/ic_launcher_foreground" />\n'
               '</adaptive-icon>\n')
           for name in ['ic_launcher.xml', 'ic_launcher_round.xml']:
-              (adaptive_dir / name).write_text(adaptive_xml, encoding='utf-8')
+            with open(adaptive_dir / name, 'w', encoding='utf-8') as f:
+              f.write(adaptive_xml)
 
           manifest_path = Path('android/app/src/main/AndroidManifest.xml')
           manifest = manifest_path.read_text(encoding='utf-8')
@@ -81,32 +83,16 @@ jobs:
               <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />'''
           if 'android.permission.CAMERA' not in manifest:
             manifest = manifest.replace('<application', perms + '\n    <application', 1)
-          manifest_path.write_text(manifest, encoding='utf-8')
+          with open(manifest_path, 'w', encoding='utf-8') as f:
+            f.write(manifest)
           PY
 
-      - name: Setup Keystore & Signing Environment
-        env:
-          KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
-          USER_KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
-          USER_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
-          USER_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      - name: Setup Release Keystore & Signing
         run: |
-          # تحديد القيم الثابتة تلقائياً في حال عدم وجود أسرار في GitHub
-          KS_PASS="${USER_KS_PASS:-tariq123456}"
-          K_PASS="${USER_KEY_PASS:-tariq123456}"
-          K_ALIAS="${USER_KEY_ALIAS:-tariq_key}"
-
-          echo "KEYSTORE_PASSWORD=$KS_PASS" >> $GITHUB_ENV
-          echo "KEY_PASSWORD=$K_PASS" >> $GITHUB_ENV
-          echo "KEY_ALIAS=$K_ALIAS" >> $GITHUB_ENV
-
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > android/app/release.keystore
-          else
-            cat << 'EOF_KEYSTORE' | base64 -d > android/app/release.keystore
-MIIKugIBAzCCCmQGCSqGSIb3DQEHAaCCClUEggpRMIIKTTCCBbQGCSqGSIb3DQEHAaCCBaUEggWhMIIFnTCCBZkGCyqGSIb3DQEMCgECoIIFQDCCBTwwZgYJKoZIhvcNAQUNMFkwOAYJKoZIhvcNAQUMMCsEFC0CMstT8q3/WZVeOTlBZlVcDV7MAgInEAIBIDAMBggqhkiG9w0CCQUAMB0GCWCGSAFlAwQBKgQQ9Ty+7AYyrgbuluBP/kpesASCBNCGq77l6WbexLGn4TfW8nwPozDGnYCs2c9SC2fCYB0t84NPo5BW5EQ23Y/wwrjOhysLq5S+w64Q5vt3tRlJvQstbkVG+A0/963/7pXl4gqueylu/uErHZ42zvz93AQrQubtC54yCmikjbUwfJrLfj9OXJTgO6rkVzcKbcn9inLps7cTXBfdKZrKpX8NJ1XSN01j7FD4Rrd/sCASfhP1U4J2jQ7fE4xK5R1nKnw4eZ+/ozMH7YhuIQbJkhREiAG2soMxCsrMVQYxOdUlK4Bxf5fVnuc0TFUvoEKwUOmI5vockzDN/p5p0rpOcCkK4N1/cKobcQswWAa6GgadtXlbd6KPpRK993XgUvxQnkrjhnnmH+Pg6lWm40c/UHrCgVZYz4tm0Wey3p/T2YA3MpcErZxGL3GrgypNReKotavc36qDSXHGTL8jTOn4pWY/n3yGdYVG/Eii0hHJhb2TpqRz/LOM9GMNlELmCpwvwAew3ANrTCUnvb36Tcbvzp7ynmI1O4rL3+slWa+7H6oplJVseWRoBdtADTOSd6RGfbk1oYimNd/bddCgAKL7x211VnaXyhMSAQoIMc8zRukSfhl4hb2tmSGFaS894UTtPBy2C+tFM9xjn41olTOkbhX/I2fulcBUEMtNz0ZUtqFLoZbRbCdkzbPANQy2w4ZR1Xrba1kpJ27Lh4HkRdjLxe0uFTOnKKDbRkyBQgVITaZ8TDXkaeGCwY6UJ/xa/eJructtD+tU2wbnjC6C4oQ58VnJfdc7S/bUpzEJ0V0ou0P1aZm71OS0SKJ0c7YA0YLeNoc3giDe+LtH1vIqJsZNq3peIhN0DbBklEHEEILgTMzNihbuR3avHvcIAezI5kANICT4Mhnj2kipEP+Zvv6bL8PmUlMZS5GkaFRTImdD2hPqs9jtweNmYZAgYx7NmDT9kDpBM9VhD07v9/A2Gn/u68AJuzyOQis9OKTJ9g3hYgA/zhJUqlO/uksUPsT0nEMeiiPfsQ646E0qf3XdpH6OquK4JsGUkPFwxS5eSZBCUr85Iydaa8SiA0yOxcIwnNTsBdE0FuizT4F9tSzNlVCDR/KHSNFIqQpTIEHxt4f9oNjQADLQNoDdK0yesAfNc46HncE2BSqsVaTPeElW9B92oxTgbLtGkVq+/1aQImyeBSIgnYQgCCW+7brEQnzWLwBXkMZDiGlGmyzwt/1jK3SIj+0BNnaApRcl1/0BGY2BdPHQXNSwc5jcWS/r9YEuDhOzjSfCM4xfInR+zwugv2mIZrhb6dsv0P1d2kaPP3f25Zh4Dgt9czw4iTXssriY3BQcjwM3neOTFon79c+8GutDCwQlrtouY3jMpo637GFlkYXRgWFFkCatSHrdzF8MV1JXIj1fzO0QmS3uMY4jreVh2ihTbQVNb2bQt7ggzFufwKMvmd416w+p7l/v14bEyoApexJUDWSoqHy89GmApbW2KOSa7bUL4xu04Njetq0ijbuPN4sv0o66IyObo+0KXb8rEplz2jfpEeMJ4+NkYeCvqNdr4ardMEOv+4NU+/Wk5tReubqPVX0dhmkUWF/5MVw8oQbeIuQIsa92imwFgrSO2QB5zryPDYmgAwxMlqU6rCnZ0xe22MdPKVNQncUIHglBeJ3/W66GVzFGMCEGCSqGSIb3DQEJFDEUHhIAdABhAHIAaQBxAF8AawBlAHkwIQYJKoZIhvcNAQkVMRQEElRpbWUgMTc5Njg2ODc0MzQ3OTCCBJEGCSqGSIb3DQEHBqCCBIIwggR+AgEAMIIEdwYJKoZIhvcNAQcBMGYGCSqGSIb3DQEFDTBZMDgGCSqGSIb3DQEFDDArBBSJFoIts5PTRDh3kyRz8hJ1OKxx9gICJxACASAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoEEIIa6TNc3WMsjfmE09Oo0NaAggQA39T8/hCn3Ok/aurkhYLOOW1yUW5Ihkj0UsAmIkuAW6qqFjQ4fQV9ZrljNypdVHNIXA8MGGK4zcJB/mr2Ck7t847iyM9GdxjDbHVLnxUS/Ll1ZuJt3piZArtbsk9idBbB3QMn7PGF4TwkTH6xJ5Bmej6eMH+/hgEnvLX0l/dvxIdeuoLSPGhNj9LlwltqwyCn3r5aP5U3fwtv5/mYkndOcTNO9atUTzbxid58FicQQd2bigvgslwtuosEiqMGp8+TTJi9aRiwSyCMolS8gNC7LpAd9FmlGmXVkZZfnIJqt1phuBwRlrVL+M+kYduSJDK/bMqNJ7kcTXDPLh1HiIIZm31b0/VeFELkvTkKqNoVcMf2U+k6V2N8gFBRccZnWwFCDaq71nUXsGbSeCzaIW5PAVqVRr6QbzM3n6NhZIUie7Nc6bvYveGnkJNrNwE/vVrCZRWeonir0M6QEZF//oHliWW0xHHYVTxqRG+QhohtvHyLruAUNj5stblr4CR4bFWMBeFlFJwhfanYB1vGS5BQkLwtox3JK6+B+CxTCLEiyzzvX2OnFw5xWKdWB7ljWjVx3qWeYwGszmCX4m6LPv3DPUIIg2O6D51TfXiPopykrRNiiKo6r7DKYKQ4misavl/kgOyhRj0FzAds1WzTFB8abIQJd3/9gzyjAQp4BENnrL2R7k+apWVrP2DouzKgKsVqMFwN+yV3E+7JdQmgW6kwa+GMLVaMziOZBIvMiEbY4sTey9OjEXasYqQ9MCUZ2JiRXU+Fe/AbkLZ88Ra090sc9pvO/3m2AZ0kQh+ZMtfwvYRhqcL9p17nnnMNULmLZQTLQrw8Dh7p49Am8JnlsIgnC9JcVEGEW9jLbjUeWHtE599tJPNnWdRbTJXCwcMlQGmtuOq05NmJNZDK7BEMT6nyYi3cvudjLhiwtyQ7MBt9NHt5TCxUEjL6lqjLCdn4i01yqGNNR5jjY1sk3wgr+rNJo538Kp14HW4HSLrcv77mHexA97xY+Avr03T2S+sb/MVVzXcMRjYVa6aFnOSkh3hGv8FK8km7zLVgW0RuJVDVviVd8TkgtX5Bm5EOg2rxTcwrrsfa8UXCwBt7EuW2XfLOp11uo+06U2s+Piz+6/zTipG3PYyHfZViKM9mrPkrwhCMFK+kSfyE7P/4wKy3YQwdYm3M8swSTIP6q6b4m7+MKoymstNJvFIzzMSyCwgB3a8O+u8gHFppZ5zLipuTcP5XMgDfwIioaS90kBPighxiGfC1wrQotgCucihN7k3lhu4uE1c4weRFuAZhAe2kWZfI1SA/hr+JkJevlAwieWwuJLDIXVIkc2mAjXXc0c6sYZSEQe0jJB0r8R0gtLJgK5HlAjBNMDEwDQYJYIZIAWUDBAIBBQAEILbKhtIiE8gX5KabUVAmEvkdTJjkhui/5G6F8PaninIFBBQhmV1zU/VbrDqw2HU6QPk94l0TWAICJxA=
-EOF_KEYSTORE
-          fi
+          keytool -genkeypair -v -keystore android/app/release.keystore \
+            -alias tariq_key -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass tariq123456 -keypass tariq123456 \
+            -dname "CN=TariqAlMaarifa, OU=Game, O=MajnonStudio, L=Riyadh, S=Riyadh, C=SA"
 
           python3 - << 'PY'
           import os, re
@@ -117,9 +103,9 @@ EOF_KEYSTORE
               "\n    signingConfigs {\n"
               "        release {\n"
               "            storeFile file(\"release.keystore\")\n"
-              "            storePassword System.getenv(\"KEYSTORE_PASSWORD\")\n"
-              "            keyAlias System.getenv(\"KEY_ALIAS\")\n"
-              "            keyPassword System.getenv(\"KEY_PASSWORD\")\n"
+              "            storePassword \"tariq123456\"\n"
+              "            keyAlias \"tariq_key\"\n"
+              "            keyPassword \"tariq123456\"\n"
               "        }\n"
               "    }\n"
           )
@@ -129,7 +115,8 @@ EOF_KEYSTORE
           if 'signingConfigs {' not in txt:
               txt = txt.replace('buildTypes {', sign_block + '\n    buildTypes {', 1)
               txt = re.sub(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', txt, count=1)
-          g_path.write_text(txt, encoding='utf-8')
+          with open(g_path, 'w', encoding='utf-8') as f:
+            f.write(txt)
           PY
 
       - name: Build Signed APK & AAB
