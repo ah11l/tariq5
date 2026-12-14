@@ -24,7 +24,7 @@ jobs:
           java-version: '17'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Generate Android project & sync
         run: |
@@ -98,61 +98,3 @@ jobs:
           if 'android.permission.CAMERA' not in manifest:
             manifest = manifest.replace('<application', perms + '\n    <application', 1)
           with open(manifest_path, 'w', encoding='utf-8') as f:
-            f.write(manifest)
-          PY
-
-      - name: Setup Release Keystore & Signing
-        run: |
-          keytool -genkeypair -v -keystore android/app/release.keystore \
-            -alias tariq_key -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass tariq123456 -keypass tariq123456 \
-            -dname "CN=TariqAlMaarifa, OU=Game, O=MajnonStudio, L=Riyadh, S=Riyadh, C=SA"
-
-          python3 - << 'PY'
-          import os, re
-          from pathlib import Path
-          g_path = Path('android/app/build.gradle')
-          txt = g_path.read_text(encoding='utf-8')
-          sign_block = (
-              "\n    signingConfigs {\n"
-              "        release {\n"
-              "            storeFile file(\"release.keystore\")\n"
-              "            storePassword \"tariq123456\"\n"
-              "            keyAlias \"tariq_key\"\n"
-              "            keyPassword \"tariq123456\"\n"
-              "        }\n"
-              "    }\n"
-          )
-          run_num = os.environ.get('GITHUB_RUN_NUMBER', '2')
-          txt = re.sub(r'versionCode\s+\d+', f'versionCode {run_num}', txt, count=1)
-          txt = re.sub(r'versionName\s+"[^"]+"', f'versionName "1.0.{run_num}"', txt, count=1)
-          if 'signingConfigs {' not in txt:
-              txt = txt.replace('buildTypes {', sign_block + '\n    buildTypes {', 1)
-              txt = re.sub(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', txt, count=1)
-          with open(g_path, 'w', encoding='utf-8') as f:
-            f.write(txt)
-          PY
-
-      - name: Build Signed APK & AAB
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease || (echo "Retrying download..." && sleep 5 && ./gradlew assembleRelease bundleRelease)
-
-      - name: Package Deliverables (APK + AAB)
-        run: |
-          mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk "dist/طريق المعرفة.apk"
-          cp android/app/build/outputs/bundle/release/app-release.aab "dist/طريق المعرفة.aab"
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: tariq-al-maarifa-apk
-          path: dist/*.apk
-
-      - name: Upload AAB Artifact (Google Play)
-        uses: actions/upload-artifact@v4
-        with:
-          name: tariq-al-maarifa-aab
-          path: dist/*.aab
