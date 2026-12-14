@@ -98,3 +98,72 @@ jobs:
           if 'android.permission.CAMERA' not in manifest:
             manifest = manifest.replace('<application', perms + '\n    <application', 1)
           with open(manifest_path, 'w', encoding='utf-8') as f:
+            f.write(manifest)
+          PY
+
+      - name: Setup Release Keystore & Signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Missing signing secrets. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_PASSWORD and KEY_ALIAS in Settings > Secrets and variables > Actions. See اقرأني.txt."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+
+          python3 - << 'PY'
+          import os, re
+          from pathlib import Path
+          g_path = Path('android/app/build.gradle')
+          txt = g_path.read_text(encoding='utf-8')
+          sign_block = (
+              "\n    signingConfigs {\n"
+              "        release {\n"
+              "            storeFile file(\"release.keystore\")\n"
+              "            storePassword System.getenv(\"KEYSTORE_PASSWORD\")\n"
+              "            keyAlias System.getenv(\"KEY_ALIAS\")\n"
+              "            keyPassword System.getenv(\"KEY_PASSWORD\")\n"
+              "        }\n"
+              "    }\n"
+          )
+          run_num = os.environ.get('GITHUB_RUN_NUMBER', '2')
+          txt = re.sub(r'versionCode\s+\d+', f'versionCode {run_num}', txt, count=1)
+          txt = re.sub(r'versionName\s+"[^"]+"', f'versionName "1.0.{run_num}"', txt, count=1)
+          if 'signingConfigs {' not in txt:
+              txt = txt.replace('buildTypes {', sign_block + '\n    buildTypes {', 1)
+              txt = re.sub(r'(buildTypes\s*\{\s*release\s*\{)', r'\1\n            signingConfig signingConfigs.release', txt, count=1)
+          with open(g_path, 'w', encoding='utf-8') as f:
+            f.write(txt)
+          PY
+
+      - name: Build Signed APK & AAB
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease || (echo "Retrying download..." && sleep 5 && ./gradlew assembleRelease bundleRelease)
+
+      - name: Package Deliverables (APK + AAB)
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/طريق المعرفة.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "dist/طريق المعرفة.aab"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tariq-al-maarifa-apk
+          path: dist/*.apk
+
+      - name: Upload AAB Artifact (Google Play)
+        uses: actions/upload-artifact@v4
+        with:
+          name: tariq-al-maarifa-aab
+          path: dist/*.aab
+          
